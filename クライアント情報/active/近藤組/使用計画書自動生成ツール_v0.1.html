@@ -1,0 +1,1209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>使用計画書自動生成ツール v0.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Noto+Sans+JP:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/docx@8.5.0/build/index.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+:root {
+  --bg: #080c18;
+  --surface: #0f1525;
+  --surface2: #161d30;
+  --surface3: #1c2540;
+  --border: #243050;
+  --border2: #2e3d60;
+  --gold: #f59e0b;
+  --gold2: #fbbf24;
+  --gold-dim: rgba(245,158,11,0.15);
+  --blue: #3b82f6;
+  --danger: #ef4444;
+  --success: #10b981;
+  --warn: #f59e0b;
+  --text: #e8edf8;
+  --text-muted: #5a6a8a;
+  --text-dim: #8a9ab8;
+  --radius: 6px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{font-size:15px;}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(245,158,11,0.025) 1px,transparent 1px),linear-gradient(90deg,rgba(245,158,11,0.025) 1px,transparent 1px);background-size:48px 48px;pointer-events:none;z-index:0;}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:var(--bg);}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:3px;}
+::-webkit-scrollbar-thumb:hover{background:var(--text-muted);}
+
+/* ── Header ── */
+.header{position:sticky;top:0;z-index:200;background:rgba(8,12,24,0.97);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 1.5rem;}
+.header-inner{max-width:1500px;margin:0 auto;display:flex;align-items:center;gap:12px;height:60px;}
+.logo-mark{width:34px;height:34px;background:var(--gold);clip-path:polygon(0 0,100% 0,100% 68%,68% 100%,0 100%);display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:16px;color:#000;flex-shrink:0;}
+.logo-text{font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:3px;}
+.logo-sub{font-size:9px;color:var(--text-muted);letter-spacing:2px;display:block;margin-top:-3px;}
+.header-spacer{flex:1;}
+.hdr-btn{display:flex;align-items:center;gap:6px;padding:6px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius);font-size:11px;color:var(--text-dim);cursor:pointer;transition:all .15s;font-family:'Noto Sans JP',sans-serif;letter-spacing:1px;}
+.hdr-btn:hover{border-color:var(--gold);color:var(--gold);}
+.hdr-badge{display:flex;align-items:center;gap:6px;padding:5px 12px;background:var(--gold-dim);border:1px solid rgba(245,158,11,0.3);border-radius:var(--radius);font-size:10px;color:var(--gold);letter-spacing:1px;}
+.pulse-dot{width:6px;height:6px;border-radius:50%;background:var(--gold);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1);}50%{opacity:.5;transform:scale(.8);}}
+
+/* ── Main Layout ── */
+.main{max-width:1500px;margin:0 auto;padding:1.5rem;position:relative;z-index:1;display:grid;grid-template-columns:440px 1fr;gap:1.5rem;align-items:start;}
+.left-col{display:flex;flex-direction:column;gap:1rem;}
+
+/* ── Panel ── */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;}
+.panel-header{padding:13px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:9px;background:var(--surface2);}
+.panel-icon{width:26px;height:26px;background:var(--gold-dim);border:1px solid rgba(245,158,11,0.3);border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0;}
+.panel-title{font-size:12px;font-weight:700;letter-spacing:2px;color:var(--text);}
+.panel-step{margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-muted);}
+.panel-body{padding:16px;}
+
+/* ── Form ── */
+.form-section{margin-bottom:18px;}
+.form-section:last-child{margin-bottom:0;}
+.sec-label{font-size:9px;letter-spacing:3px;color:var(--gold);font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+.sec-label::after{content:'';flex:1;height:1px;background:var(--border);}
+.field{margin-bottom:10px;}
+.field:last-child{margin-bottom:0;}
+.field label{display:block;font-size:10px;color:var(--text-dim);margin-bottom:5px;letter-spacing:.5px;font-weight:500;}
+.field label .req{color:var(--danger);margin-left:3px;}
+.field input,.field select,.field textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:9px 11px;font-family:'Noto Sans JP',sans-serif;font-size:13px;color:var(--text);transition:border-color .2s,box-shadow .2s;outline:none;}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,158,11,0.08);}
+.field input.error{border-color:var(--danger);box-shadow:0 0 0 3px rgba(239,68,68,0.1);}
+.field textarea{resize:vertical;min-height:72px;line-height:1.7;}
+.field select option{background:var(--surface);}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.field-date-err{font-size:11px;color:var(--danger);margin-top:4px;display:none;}
+.field-date-err.show{display:block;}
+
+/* ── File Upload ── */
+.dropzone{border:1px dashed var(--border2);border-radius:var(--radius);padding:16px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg);position:relative;}
+.dropzone:hover,.dropzone.drag-over{border-color:var(--gold);background:rgba(245,158,11,0.04);}
+.dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;}
+.dropzone-label{font-size:11px;color:var(--text-muted);line-height:1.6;}
+.dropzone-icon{font-size:24px;margin-bottom:6px;}
+.file-list{display:flex;flex-direction:column;gap:5px;margin-top:8px;}
+.file-item{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;font-size:11px;}
+.file-item-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-dim);}
+.file-item-size{color:var(--text-muted);font-family:'JetBrains Mono',monospace;font-size:10px;flex-shrink:0;}
+.file-item-del{color:var(--text-muted);cursor:pointer;font-size:14px;flex-shrink:0;line-height:1;transition:color .15s;}
+.file-item-del:hover{color:var(--danger);}
+.file-status{font-size:10px;color:var(--success);margin-top:4px;}
+
+/* ── Checklist ── */
+.checklist{display:flex;flex-direction:column;gap:5px;}
+.check-item{display:flex;align-items:center;gap:9px;padding:7px 9px;background:var(--bg);border:1px solid var(--border);border-radius:4px;cursor:pointer;transition:all .15s;user-select:none;}
+.check-item:hover{border-color:rgba(245,158,11,0.35);}
+.check-item.checked{background:rgba(245,158,11,0.04);border-color:rgba(245,158,11,0.25);}
+.check-box{width:15px;height:15px;border:2px solid var(--border2);border-radius:3px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:9px;color:transparent;transition:all .15s;}
+.check-item.checked .check-box{background:var(--gold);border-color:var(--gold);color:#000;}
+.check-label{font-size:12px;color:var(--text-dim);}
+.check-item.checked .check-label{color:var(--text);}
+
+/* ── Subcontractor Table ── */
+.sub-form{display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:6px;align-items:end;margin-bottom:10px;}
+.sub-form .field{margin-bottom:0;}
+.sub-add-btn{padding:9px 14px;background:var(--gold-dim);border:1px solid rgba(245,158,11,0.35);border-radius:4px;color:var(--gold);font-size:11px;cursor:pointer;white-space:nowrap;transition:all .15s;font-family:'Noto Sans JP',sans-serif;letter-spacing:1px;height:37px;}
+.sub-add-btn:hover{background:rgba(245,158,11,0.25);}
+.sub-table{width:100%;border-collapse:collapse;font-size:11px;}
+.sub-table th{background:var(--surface2);border:1px solid var(--border);padding:6px 8px;text-align:left;color:var(--text-muted);font-size:9px;letter-spacing:1px;font-weight:700;}
+.sub-table td{border:1px solid var(--border);padding:6px 8px;color:var(--text-dim);}
+.sub-table tr:hover td{background:rgba(255,255,255,0.02);}
+.sub-table .del-btn{color:var(--text-muted);cursor:pointer;font-size:13px;transition:color .15s;}
+.sub-table .del-btn:hover{color:var(--danger);}
+.sub-empty{font-size:11px;color:var(--text-muted);text-align:center;padding:12px;border:1px dashed var(--border);border-radius:4px;}
+
+/* ── Generate Button ── */
+.gen-btn{width:100%;padding:15px;background:var(--gold);border:none;border-radius:var(--radius);font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:4px;color:#000;cursor:pointer;transition:all .2s;display:flex;align-items:center;justify-content:center;gap:10px;}
+.gen-btn:hover{background:var(--gold2);transform:translateY(-1px);box-shadow:0 8px 28px rgba(245,158,11,0.35);}
+.gen-btn:active{transform:translateY(0);}
+.gen-btn:disabled{background:var(--border);color:var(--text-muted);cursor:not-allowed;transform:none;box-shadow:none;}
+.btn-spinner{display:none;width:20px;height:20px;border:2px solid rgba(0,0,0,.3);border-top-color:#000;border-radius:50%;animation:spin .8s linear infinite;flex-shrink:0;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.gen-btn.busy .btn-spinner{display:block;}
+.gen-btn.busy .btn-label{display:none;}
+.clear-btn{width:100%;padding:8px;background:none;border:1px solid var(--border);border-radius:var(--radius);color:var(--text-muted);font-size:11px;cursor:pointer;letter-spacing:1px;font-family:'Noto Sans JP',sans-serif;transition:all .15s;margin-top:6px;}
+.clear-btn:hover{border-color:var(--danger);color:var(--danger);}
+
+/* ── Alert ── */
+.alert{padding:10px 14px;border-radius:4px;font-size:12px;line-height:1.6;display:flex;gap:9px;align-items:flex-start;}
+.alert-warn{background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.3);color:#fcd34d;}
+.alert-err{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);color:#fca5a5;}
+.alert-ok{background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);color:#6ee7b7;}
+#alertArea{margin-top:8px;}
+
+/* ── Output Panel ── */
+.output-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;display:flex;flex-direction:column;height:calc(100vh - 90px);position:sticky;top:76px;}
+.progress-bar-wrap{height:2px;background:var(--border);}
+.progress-bar{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));width:0%;transition:width .3s;}
+.out-body{flex:1;overflow-y:auto;position:relative;}
+
+/* ── Empty State ── */
+.empty-state{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:14px;padding:40px;text-align:center;}
+.empty-icon{font-size:56px;opacity:.25;}
+.empty-title{font-family:'Bebas Neue',sans-serif;font-size:22px;letter-spacing:3px;color:var(--border2);}
+.empty-desc{font-size:12px;line-height:1.9;color:var(--text-muted);max-width:260px;}
+
+/* ── Doc Output ── */
+.doc-output{display:none;flex-direction:column;height:100%;}
+.doc-output.visible{display:flex;}
+.doc-toolbar{display:flex;align-items:center;gap:6px;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface2);flex-wrap:wrap;}
+.doc-filename{flex:1;font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:60px;}
+.autosave-pill{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--success);opacity:0;transition:opacity .4s;flex-shrink:0;}
+.autosave-pill.show{opacity:1;}
+.autosave-pill::before{content:'';width:5px;height:5px;border-radius:50%;background:var(--success);}
+.tbr-btn{display:flex;align-items:center;gap:5px;padding:5px 11px;background:var(--surface3);border:1px solid var(--border);border-radius:4px;color:var(--text-dim);font-size:11px;cursor:pointer;transition:all .15s;font-family:'Noto Sans JP',sans-serif;white-space:nowrap;flex-shrink:0;}
+.tbr-btn:hover{border-color:var(--gold);color:var(--gold);}
+.tbr-btn.active{background:rgba(16,185,129,0.1);border-color:rgba(16,185,129,0.4);color:var(--success);}
+.tbr-btn.primary{background:var(--gold-dim);border-color:rgba(245,158,11,0.35);color:var(--gold);}
+.tbr-btn.primary:hover{background:rgba(245,158,11,0.25);}
+.doc-content{flex:1;overflow-y:auto;padding:28px 36px;}
+
+/* ── Document Styles ── */
+.document{max-width:720px;margin:0 auto;}
+.doc-cover{border:2px solid var(--gold);padding:20px;margin-bottom:28px;position:relative;}
+.doc-cover::before{content:'使用計画書';position:absolute;top:-12px;left:16px;background:var(--surface);padding:0 8px;font-family:'Bebas Neue',sans-serif;font-size:12px;letter-spacing:4px;color:var(--gold);}
+.doc-cover-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.doc-meta{display:flex;flex-direction:column;gap:1px;}
+.doc-meta-k{font-size:9px;letter-spacing:2px;color:var(--text-muted);font-weight:700;}
+.doc-meta-v{font-size:13px;color:var(--text);font-weight:500;}
+.doc-section{margin-bottom:24px;animation:fadeUp .3s ease forwards;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:translateY(0);}}
+.doc-sec-hdr{display:flex;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--border);margin-bottom:12px;}
+.doc-sec-num{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text-muted);background:var(--surface2);padding:2px 7px;border-radius:3px;flex-shrink:0;}
+.doc-sec-title{font-family:'Bebas Neue',sans-serif;font-size:15px;letter-spacing:3px;color:var(--gold);flex:1;}
+.regen-btn{display:flex;align-items:center;gap:4px;padding:4px 9px;background:var(--bg);border:1px solid var(--border);border-radius:3px;color:var(--text-muted);font-size:10px;cursor:pointer;transition:all .15s;flex-shrink:0;font-family:'Noto Sans JP',sans-serif;letter-spacing:.5px;}
+.regen-btn:hover{border-color:var(--blue);color:#93c5fd;}
+.regen-btn:disabled{opacity:.4;cursor:not-allowed;}
+.regen-btn.spinning{animation:pulse 1s infinite;}
+.doc-text{font-size:13px;line-height:1.95;color:var(--text-dim);white-space:pre-wrap;border-radius:4px;outline:none;transition:all .2s;}
+.doc-text[contenteditable="true"]{border:1px dashed rgba(245,158,11,0.4);padding:8px;cursor:text;background:rgba(245,158,11,0.025);}
+.doc-text[contenteditable="true"]:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(245,158,11,0.07);}
+
+/* ── Status Bar ── */
+.status-bar{padding:7px 14px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;background:var(--surface2);flex-shrink:0;}
+.status-dot{width:5px;height:5px;border-radius:50%;background:var(--text-muted);flex-shrink:0;}
+.status-dot.active{background:var(--success);animation:pulse 2s infinite;}
+
+/* ── History Modal ── */
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.75);backdrop-filter:blur(4px);z-index:500;display:none;align-items:center;justify-content:center;}
+.modal-backdrop.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border2);border-radius:8px;width:680px;max-width:95vw;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 24px 64px rgba(0,0,0,.6);}
+.modal-header{padding:16px 20px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px;}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:3px;flex:1;}
+.modal-close{width:28px;height:28px;border-radius:4px;background:var(--surface2);border:1px solid var(--border);color:var(--text-muted);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.modal-close:hover{border-color:var(--danger);color:var(--danger);}
+.modal-body{flex:1;overflow-y:auto;padding:16px;}
+.hist-empty{text-align:center;color:var(--text-muted);font-size:12px;padding:32px;}
+.hist-item{border:1px solid var(--border);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px;display:flex;align-items:flex-start;gap:12px;transition:border-color .15s;}
+.hist-item:hover{border-color:var(--border2);}
+.hist-info{flex:1;min-width:0;}
+.hist-name{font-size:13px;font-weight:500;color:var(--text);margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.hist-meta{font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;}
+.hist-actions{display:flex;gap:6px;flex-shrink:0;}
+.hist-restore{padding:5px 12px;background:var(--gold-dim);border:1px solid rgba(245,158,11,.3);border-radius:3px;color:var(--gold);font-size:11px;cursor:pointer;font-family:'Noto Sans JP',sans-serif;transition:all .15s;}
+.hist-restore:hover{background:rgba(245,158,11,.2);}
+.hist-del{padding:5px 8px;background:var(--bg);border:1px solid var(--border);border-radius:3px;color:var(--text-muted);font-size:11px;cursor:pointer;transition:all .15s;}
+.hist-del:hover{border-color:var(--danger);color:var(--danger);}
+
+/* ── API Key ── */
+.api-key-wrap{position:relative;}
+.api-key-wrap input{padding-right:42px;}
+.api-eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:15px;line-height:1;}
+.api-status{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--text-muted);font-family:'JetBrains Mono',monospace;}
+.api-status-dot{width:5px;height:5px;border-radius:50%;background:var(--text-muted);}
+.api-actions{display:flex;gap:6px;margin-top:8px;}
+.api-save-btn,.api-clear-btn{padding:5px 13px;border-radius:4px;font-size:11px;cursor:pointer;font-family:'Noto Sans JP',sans-serif;letter-spacing:.5px;transition:all .15s;}
+.api-save-btn{background:var(--gold-dim);border:1px solid rgba(245,158,11,.3);color:var(--gold);}
+.api-save-btn:hover{background:rgba(245,158,11,.2);}
+.api-clear-btn{background:var(--bg);border:1px solid var(--border);color:var(--text-muted);}
+.api-clear-btn:hover{border-color:var(--danger);color:var(--danger);}
+.api-hint{margin-top:8px;padding:8px 11px;background:rgba(59,130,246,.06);border:1px solid rgba(59,130,246,.2);border-radius:4px;font-size:10px;color:#93c5fd;line-height:1.7;}
+.api-hint a{color:#60a5fa;}
+
+/* ── Save Banner ── */
+.save-banner{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(70px);background:var(--surface2);border:1px solid var(--border2);border-radius:var(--radius);padding:9px 18px;font-size:11px;color:var(--text-dim);display:flex;align-items:center;gap:8px;z-index:300;transition:transform .3s cubic-bezier(.34,1.56,.64,1);box-shadow:0 8px 32px rgba(0,0,0,.5);}
+.save-banner.show{transform:translateX(-50%) translateY(0);}
+
+/* ── Past Plans ── */
+.past-plan-item{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:4px;margin-bottom:5px;font-size:11px;}
+.past-plan-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-dim);}
+.past-plan-chars{color:var(--text-muted);font-family:'JetBrains Mono',monospace;font-size:10px;flex-shrink:0;}
+
+/* ── Mobile Responsive ── */
+@media(max-width:768px){
+  html{font-size:14px;}
+  .main{grid-template-columns:1fr;padding:1rem;gap:1rem;}
+  .output-panel{position:static;height:600px;}
+  .header-inner{gap:8px;}
+  .logo-sub{display:none;}
+  .hdr-badge{display:none;}
+  .field-row{grid-template-columns:1fr;}
+  .sub-form{grid-template-columns:1fr 1fr;grid-template-rows:auto auto;}
+  .sub-form .field:nth-child(3){grid-column:1/-1;}
+  .sub-add-btn{grid-column:1/-1;width:100%;}
+  .doc-toolbar{gap:4px;}
+  .tbr-btn{padding:5px 8px;font-size:10px;}
+  .doc-content{padding:16px 18px;}
+  .doc-cover-grid{grid-template-columns:1fr;}
+  .modal{width:95vw;}
+  .gen-btn{font-size:18px;letter-spacing:2px;}
+}
+@media(max-width:480px){
+  .doc-toolbar{flex-wrap:wrap;}
+  .doc-filename{width:100%;flex:none;order:-1;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════════ -->
+<header class="header">
+  <div class="header-inner">
+    <div class="logo-mark">UP</div>
+    <div>
+      <div class="logo-text">USAGE PLAN AI</div>
+      <span class="logo-sub">使用計画書自動生成ツール v0.1</span>
+    </div>
+    <div class="header-spacer"></div>
+    <button class="hdr-btn" onclick="openHistoryModal()">📋 生成履歴</button>
+    <div class="hdr-badge"><div class="pulse-dot"></div>AI READY</div>
+  </div>
+</header>
+
+<!-- ══ MAIN ═════════════════════════════════════════ -->
+<main class="main">
+
+<!-- ── LEFT COL ───────────────────── -->
+<div class="left-col">
+
+<!-- STEP 00: API Key -->
+<div class="panel">
+  <div class="panel-header"><div class="panel-icon">🔑</div><div class="panel-title">API設定</div><span class="panel-step">STEP 00</span></div>
+  <div class="panel-body">
+    <div class="form-section" style="margin-bottom:0">
+      <div class="sec-label">Anthropic APIキー</div>
+      <div class="field" style="margin-bottom:8px">
+        <label>APIキー <span class="req">*</span></label>
+        <div class="api-key-wrap">
+          <input type="password" id="apiKey" placeholder="sk-ant-api03-...">
+          <button class="api-eye" id="apiEyeBtn" onclick="toggleEye()">👁</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div class="api-status"><div class="api-status-dot" id="apiDot"></div><span id="apiStatusText">未設定</span></div>
+        <div class="api-actions" style="margin:0">
+          <button class="api-save-btn" onclick="saveApiKey()">保存</button>
+          <button class="api-clear-btn" onclick="clearApiKey()">クリア</button>
+        </div>
+      </div>
+      <div class="api-hint">💡 <a href="https://console.anthropic.com/" target="_blank">console.anthropic.com</a> でAPIキーを取得できます。ブラウザのlocalStorageに保存されます。</div>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 01: Project Info -->
+<div class="panel">
+  <div class="panel-header"><div class="panel-icon">🏗️</div><div class="panel-title">プロジェクト情報</div><span class="panel-step">STEP 01</span></div>
+  <div class="panel-body">
+    <div class="form-section">
+      <div class="sec-label">基本情報</div>
+      <div class="field">
+        <label>工事名称 <span class="req">*</span></label>
+        <input type="text" id="projectName" placeholder="例：○○地区 道路改良工事">
+      </div>
+      <div class="field-row">
+        <div class="field"><label>工事番号</label><input type="text" id="projectNo" placeholder="例：R06-001"></div>
+        <div class="field"><label>発注機関</label><input type="text" id="client" placeholder="例：新潟市 都市整備局"></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label>工事場所</label><input type="text" id="location" placeholder="例：新潟市中央区○○地内"></div>
+        <div class="field">
+          <label>工事種別</label>
+          <select id="workType">
+            <option value="">選択</option>
+            <option value="road">道路工事</option>
+            <option value="bridge">橋梁工事</option>
+            <option value="river">河川工事</option>
+            <option value="building">建築工事</option>
+            <option value="civil">土木工事</option>
+            <option value="electric">電気設備工事</option>
+            <option value="water">上下水道工事</option>
+            <option value="other">その他</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="sec-label">工期・規模</div>
+      <div class="field-row">
+        <div class="field"><label>工期 開始日</label><input type="date" id="startDate"></div>
+        <div class="field"><label>工期 完了日</label><input type="date" id="endDate"></div>
+      </div>
+      <div id="dateErr" class="field-date-err">⚠️ 完了日は開始日より後の日付を設定してください</div>
+      <div class="field-row">
+        <div class="field"><label>請負金額（税込）</label><input type="text" id="contractAmount" placeholder="例：15,000,000円"></div>
+        <div class="field"><label>工事規模</label><input type="text" id="scale" placeholder="例：L=120m"></div>
+      </div>
+    </div>
+    <div class="form-section" style="margin-bottom:0">
+      <div class="sec-label">施工体制</div>
+      <div class="field-row">
+        <div class="field"><label>現場代理人</label><input type="text" id="siteManager" placeholder="氏名"></div>
+        <div class="field"><label>主任技術者</label><input type="text" id="chiefEngineer" placeholder="氏名・資格"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 02: Special Specs + File Upload -->
+<div class="panel">
+  <div class="panel-header"><div class="panel-icon">📋</div><div class="panel-title">特記仕様・添付資料</div><span class="panel-step">STEP 02</span></div>
+  <div class="panel-body">
+    <div class="form-section">
+      <div class="sec-label">特記仕様書</div>
+      <div class="field">
+        <label>特記仕様書の内容（主要項目）</label>
+        <textarea id="specialSpecs" rows="5" placeholder="例：&#10;・使用材料：再生砕石RC-40&#10;・施工時間帯：平日7:00〜19:00&#10;・交通規制：片側交互通行&#10;・近接構造物：ガス管（GL-1.2m）に注意"></textarea>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="sec-label">主要工種・数量</div>
+      <div class="field">
+        <textarea id="quantities" rows="4" placeholder="例：&#10;・掘削工：V=1,200m³&#10;・路盤工（RC-40 t=250mm）：A=1,500㎡&#10;・アスファルト舗装工（t=50mm）：A=1,500㎡"></textarea>
+      </div>
+    </div>
+    <div class="form-section">
+      <div class="sec-label">現場の特殊事情・リスク</div>
+      <div class="field">
+        <textarea id="siteConditions" rows="3" placeholder="例：&#10;・学校通学路のため朝7:30〜8:30は作業禁止&#10;・地下水位が高い（GL-0.8m程度）"></textarea>
+      </div>
+    </div>
+    <div class="form-section" style="margin-bottom:0">
+      <div class="sec-label">資料アップロード（PDF / TXT）</div>
+      <div class="dropzone" id="curDropzone">
+        <input type="file" id="curFileInput" multiple accept=".pdf,.txt" onchange="handleCurrentFiles(this.files)">
+        <div class="dropzone-icon">📎</div>
+        <div class="dropzone-label">特記仕様書・設計図書をドロップ<br><span style="color:var(--gold);font-size:10px;">PDF・TXTに対応 / 複数可</span></div>
+      </div>
+      <div class="file-list" id="curFileList"></div>
+      <div class="file-status" id="curFileStatus"></div>
+    </div>
+  </div>
+</div>
+
+<!-- STEP 03: Past Plans -->
+<div class="panel">
+  <div class="panel-header"><div class="panel-icon">📂</div><div class="panel-title">参考：過去の計画書</div><span class="panel-step">STEP 03</span></div>
+  <div class="panel-body">
+    <div style="font-size:11px;color:var(--text-muted);line-height:1.7;margin-bottom:12px;padding:8px 10px;background:rgba(59,130,246,.05);border:1px solid rgba(59,130,246,.15);border-radius:4px;">
+      💡 過去の計画書をアップロードすると、AIがその品質・書式を参照して、より高精度な計画書を生成します。<br>保存されるため次回も利用できます（最大5件）。
+    </div>
+    <div class="dropzone" id="pastDropzone">
+      <input type="file" id="pastFileInput" multiple accept=".pdf,.txt" onchange="handlePastFiles(this.files)">
+      <div class="dropzone-icon">📁</div>
+      <div class="dropzone-label">過去の計画書をドロップ<br><span style="color:var(--gold);font-size:10px;">PDF・TXTに対応</span></div>
+    </div>
+    <div class="file-list" id="pastFileList" style="margin-top:8px;"></div>
+  </div>
+</div>
+
+<!-- STEP 04: Subcontractors -->
+<div class="panel">
+  <div class="panel-header"><div class="panel-icon">🏢</div><div class="panel-title">下請業者マスタ</div><span class="panel-step">STEP 04</span></div>
+  <div class="panel-body">
+    <div class="sub-form">
+      <div class="field"><label>業者名</label><input type="text" id="subName" placeholder="田中工業㈱"></div>
+      <div class="field"><label>担当工種</label><input type="text" id="subWork" placeholder="掘削・土工"></div>
+      <div class="field"><label>連絡先</label><input type="text" id="subTel" placeholder="025-xxx-xxxx"></div>
+      <button class="sub-add-btn" onclick="addSubcontractor()">＋ 追加</button>
+    </div>
+    <div id="subTableWrap"></div>
+  </div>
+</div>
+
+<!-- STEP 05: Section Selection -->
+<div class="panel">
+  <div class="panel-header"><div class="panel-icon">✅</div><div class="panel-title">作成セクション</div><span class="panel-step">STEP 05</span></div>
+  <div class="panel-body">
+    <div class="checklist" id="checklist">
+      <div class="check-item checked" data-value="overview"><div class="check-box">✓</div><span class="check-label">工事概要・施工方針</span></div>
+      <div class="check-item checked" data-value="organization"><div class="check-box">✓</div><span class="check-label">施工体制・組織図</span></div>
+      <div class="check-item checked" data-value="schedule"><div class="check-box">✓</div><span class="check-label">工程計画</span></div>
+      <div class="check-item checked" data-value="quality"><div class="check-box">✓</div><span class="check-label">品質管理計画・試験頻度</span></div>
+      <div class="check-item checked" data-value="safety"><div class="check-box">✓</div><span class="check-label">安全管理・労働災害防止対策</span></div>
+      <div class="check-item checked" data-value="environment"><div class="check-box">✓</div><span class="check-label">環境保全・近隣対策</span></div>
+      <div class="check-item checked" data-value="material"><div class="check-box">✓</div><span class="check-label">使用材料・機械設備</span></div>
+      <div class="check-item" data-value="subcontract"><div class="check-box">✓</div><span class="check-label">下請業者一覧・工種分担</span></div>
+      <div class="check-item" data-value="emergency"><div class="check-box">✓</div><span class="check-label">緊急時対応・連絡体制</span></div>
+      <div class="check-item" data-value="traffic"><div class="check-box">✓</div><span class="check-label">交通規制計画</span></div>
+      <div class="check-item" data-value="temporary"><div class="check-box">✓</div><span class="check-label">仮設・搬入計画</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Generate -->
+<button class="gen-btn" id="genBtn" onclick="generateDocument()">
+  <div class="btn-spinner"></div>
+  <span class="btn-label">⚡ 使用計画書を自動生成</span>
+</button>
+<button class="clear-btn" onclick="clearAll()">🗑️ 入力をすべてクリア</button>
+<div id="alertArea"></div>
+
+</div><!-- /left-col -->
+
+<!-- ── RIGHT: OUTPUT ──────────────── -->
+<div class="output-panel">
+  <div class="panel-header"><div class="panel-icon">📄</div><div class="panel-title">生成結果</div><span class="panel-step">OUTPUT</span></div>
+  <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+  <div class="out-body">
+    <div class="empty-state" id="emptyState">
+      <div class="empty-icon">🏗️</div>
+      <div class="empty-title">READY TO GENERATE</div>
+      <div class="empty-desc">左のフォームに情報を入力して<br>「使用計画書を自動生成」ボタンを押すと<br>AIが数秒で計画書を作成します</div>
+    </div>
+    <div class="doc-output" id="docOutput">
+      <div class="doc-toolbar">
+        <div class="doc-filename" id="docFilename">—</div>
+        <div class="autosave-pill" id="autosavePill">自動保存</div>
+        <button class="tbr-btn" onclick="copyToClipboard()">📋 コピー</button>
+        <button class="tbr-btn" id="editBtn" onclick="toggleEditMode()">✏️ 編集</button>
+        <button class="tbr-btn primary" onclick="exportWord()">📄 Word出力</button>
+        <button class="tbr-btn primary" onclick="exportPDF()">📑 PDF出力</button>
+      </div>
+      <div class="doc-content" id="docContent">
+        <div class="document" id="documentBody"></div>
+      </div>
+    </div>
+  </div>
+  <div class="status-bar">
+    <div class="status-dot" id="statusDot"></div>
+    <span id="statusText">待機中</span>
+    <span style="margin-left:auto" id="charCount">—</span>
+  </div>
+</div>
+
+</main>
+
+<!-- ══ HISTORY MODAL ════════════════════════════════ -->
+<div class="modal-backdrop" id="histModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📋 生成履歴</div>
+      <button class="modal-close" onclick="closeHistoryModal()">✕</button>
+    </div>
+    <div class="modal-body" id="histModalBody"></div>
+  </div>
+</div>
+
+<!-- ══ SAVE BANNER ══════════════════════════════════ -->
+<div class="save-banner" id="saveBanner">💾 入力データを自動保存しました</div>
+
+<!-- ══ SCRIPT ════════════════════════════════════════ -->
+<script>
+'use strict';
+
+// ─── CONSTANTS ────────────────────────────────────────────
+const SK_API   = 'kk_api_key';
+const SK_FORM  = 'kk_usage_form_v01';
+const SK_PAST  = 'kk_usage_past_plans_v01';
+const SK_SUBS  = 'kk_usage_subcontractors_v01';
+const SK_HIST  = 'kk_usage_history_v01';
+const MAX_HIST = 10;
+const MAX_PAST = 5;
+const MODEL    = 'claude-sonnet-4-20250514';
+const FORM_IDS = ['projectName','projectNo','client','location','workType','startDate','endDate','contractAmount','scale','siteManager','chiefEngineer','specialSpecs','quantities','siteConditions'];
+
+// ─── STATE ───────────────────────────────────────────────
+let currentFiles = []; // [{id, name, size, text}]
+let pastPlans    = []; // [{id, name, chars, text}] from localStorage
+let subcontractors = []; // [{id, name, work, tel}]
+let lastGenData  = null;
+let editMode     = false;
+let saveTimer    = null;
+let progressTimer= null;
+let bannerTimer  = null;
+
+// ─── PDF.JS INIT ─────────────────────────────────────────
+if (typeof pdfjsLib !== 'undefined') {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+// ─── API KEY ──────────────────────────────────────────────
+function loadApiKey() {
+  const k = localStorage.getItem(SK_API) || '';
+  if (k) { document.getElementById('apiKey').value = k; setApiStatus(true); }
+}
+function saveApiKey() {
+  const k = document.getElementById('apiKey').value.trim();
+  if (!k) { showAlert('warn','⚠️ APIキーを入力してください'); return; }
+  if (!k.startsWith('sk-ant-')) { showAlert('warn','⚠️ APIキーは sk-ant- から始まります'); return; }
+  localStorage.setItem(SK_API, k); setApiStatus(true);
+  showAlert('ok','✅ APIキーを保存しました');
+}
+function clearApiKey() {
+  localStorage.removeItem(SK_API); document.getElementById('apiKey').value = ''; setApiStatus(false);
+  showAlert('ok','🗑️ APIキーを削除しました');
+}
+function setApiStatus(ok) {
+  const dot = document.getElementById('apiDot'); const txt = document.getElementById('apiStatusText');
+  if (ok) { dot.style.background='var(--success)'; dot.style.animation='pulse 2s infinite'; txt.textContent='設定済み ✓'; txt.style.color='var(--success)'; }
+  else { dot.style.background='var(--text-muted)'; dot.style.animation='none'; txt.textContent='未設定'; txt.style.color='var(--text-muted)'; }
+}
+function toggleEye() {
+  const i = document.getElementById('apiKey'); const b = document.getElementById('apiEyeBtn');
+  i.type = i.type==='password' ? 'text' : 'password'; b.textContent = i.type==='password' ? '👁' : '🙈';
+}
+function getApiKey() { return document.getElementById('apiKey').value.trim() || localStorage.getItem(SK_API) || ''; }
+
+// ─── FORM AUTO-SAVE ───────────────────────────────────────
+function scheduleAutoSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(doSaveForm, 700);
+}
+function doSaveForm() {
+  const d = {};
+  FORM_IDS.forEach(id => { const el = document.getElementById(id); if (el) d[id] = el.value; });
+  d._checks = [];
+  document.querySelectorAll('.check-item').forEach(i => d._checks.push({v:i.dataset.value, c:i.classList.contains('checked')}));
+  localStorage.setItem(SK_FORM, JSON.stringify(d));
+  showAutosavePill(); showSaveBanner();
+}
+function loadFormData() {
+  const raw = localStorage.getItem(SK_FORM); if (!raw) return;
+  try {
+    const d = JSON.parse(raw);
+    FORM_IDS.forEach(id => { const el = document.getElementById(id); if (el && d[id]!==undefined) el.value = d[id]; });
+    if (d._checks) d._checks.forEach(({v,c}) => {
+      const el = document.querySelector(`.check-item[data-value="${v}"]`);
+      if (el) { if (c) el.classList.add('checked'); else el.classList.remove('checked'); }
+    });
+  } catch {}
+}
+function clearAll() {
+  if (!confirm('入力データをすべてクリアしますか？')) return;
+  localStorage.removeItem(SK_FORM);
+  FORM_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+  document.querySelectorAll('.check-item').forEach(i => i.classList.remove('checked'));
+  currentFiles = []; renderCurrentFiles();
+  showAlert('ok','🗑️ 入力データをクリアしました');
+}
+function attachAutoSave() {
+  FORM_IDS.forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', scheduleAutoSave); });
+  document.querySelectorAll('.check-item').forEach(i => i.addEventListener('click', () => setTimeout(scheduleAutoSave, 50)));
+}
+function showAutosavePill() {
+  const p = document.getElementById('autosavePill'); if (!p) return;
+  p.classList.add('show'); setTimeout(() => p.classList.remove('show'), 2000);
+}
+function showSaveBanner() {
+  const b = document.getElementById('saveBanner'); b.classList.add('show');
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => b.classList.remove('show'), 2200);
+}
+
+// ─── FILE UPLOAD: CURRENT PROJECT ────────────────────────
+async function extractPDFText(file) {
+  if (typeof pdfjsLib === 'undefined') throw new Error('PDF.js が読み込まれていません');
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data: buf}).promise;
+  let txt = '';
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const page = await pdf.getPage(p);
+    const content = await page.getTextContent();
+    txt += content.items.map(i => i.str).join('') + '\n';
+  }
+  return txt;
+}
+async function readTextFile(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = e => res(e.target.result);
+    r.onerror = () => rej(new Error('ファイルの読み込みに失敗しました'));
+    r.readAsText(file, 'UTF-8');
+  });
+}
+async function handleCurrentFiles(files) {
+  const st = document.getElementById('curFileStatus'); st.textContent = '読み込み中...';
+  let added = 0;
+  for (const file of files) {
+    if (currentFiles.find(f => f.name === file.name)) continue;
+    try {
+      let text = '';
+      if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) text = await extractPDFText(file);
+      else text = await readTextFile(file);
+      currentFiles.push({ id: Date.now() + Math.random(), name: file.name, size: file.size, text });
+      added++;
+    } catch (e) { showAlert('err', `❌ 「${file.name}」の読み込みに失敗しました：${e.message}`); }
+  }
+  renderCurrentFiles();
+  st.textContent = added > 0 ? `✅ ${added}件を読み込みました（AIへの入力に追加済み）` : '';
+  document.getElementById('curFileInput').value = '';
+}
+function renderCurrentFiles() {
+  const list = document.getElementById('curFileList');
+  if (!currentFiles.length) { list.innerHTML = ''; return; }
+  list.innerHTML = currentFiles.map(f => `
+    <div class="file-item">
+      <span style="font-size:14px">${f.name.endsWith('.pdf') ? '📄' : '📝'}</span>
+      <span class="file-item-name">${esc(f.name)}</span>
+      <span class="file-item-size">${(f.size/1024).toFixed(1)}KB</span>
+      <span class="file-item-del" onclick="removeCurrentFile('${f.id}')">✕</span>
+    </div>`).join('');
+}
+function removeCurrentFile(id) { currentFiles = currentFiles.filter(f => String(f.id) !== String(id)); renderCurrentFiles(); }
+
+// Drag & drop
+['curDropzone','pastDropzone'].forEach(zoneId => {
+  const zone = document.getElementById(zoneId);
+  if (!zone) return;
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag-over');
+    const files = e.dataTransfer.files;
+    if (zoneId === 'curDropzone') handleCurrentFiles(files);
+    else handlePastFiles(files);
+  });
+});
+
+// ─── PAST PLANS ───────────────────────────────────────────
+function loadPastPlans() {
+  try { pastPlans = JSON.parse(localStorage.getItem(SK_PAST) || '[]'); } catch { pastPlans = []; }
+  renderPastPlans();
+}
+function savePastPlansToStorage() { localStorage.setItem(SK_PAST, JSON.stringify(pastPlans)); }
+async function handlePastFiles(files) {
+  if (pastPlans.length >= MAX_PAST) { showAlert('warn', `⚠️ 過去の計画書は最大${MAX_PAST}件まで保存できます`); return; }
+  for (const file of files) {
+    if (pastPlans.length >= MAX_PAST) break;
+    if (pastPlans.find(p => p.name === file.name)) continue;
+    try {
+      let text = '';
+      if (file.type === 'application/pdf' || file.name.endsWith('.pdf')) text = await extractPDFText(file);
+      else text = await readTextFile(file);
+      const excerpt = text.slice(0, 2500);
+      pastPlans.push({ id: Date.now() + Math.random(), name: file.name, chars: excerpt.length, text: excerpt });
+      savePastPlansToStorage(); renderPastPlans();
+      showAlert('ok', `✅「${file.name}」を参考資料として保存しました`);
+    } catch (e) { showAlert('err', `❌「${file.name}」の読み込みに失敗しました：${e.message}`); }
+  }
+  document.getElementById('pastFileInput').value = '';
+}
+function deletePastPlan(id) {
+  pastPlans = pastPlans.filter(p => String(p.id) !== String(id));
+  savePastPlansToStorage(); renderPastPlans();
+}
+function renderPastPlans() {
+  const list = document.getElementById('pastFileList');
+  if (!pastPlans.length) { list.innerHTML = ''; return; }
+  list.innerHTML = pastPlans.map(p => `
+    <div class="past-plan-item">
+      <span style="font-size:13px">📂</span>
+      <span class="past-plan-name">${esc(p.name)}</span>
+      <span class="past-plan-chars">${p.chars.toLocaleString()}字</span>
+      <span class="file-item-del" onclick="deletePastPlan('${p.id}')">✕</span>
+    </div>`).join('');
+}
+
+// ─── SUBCONTRACTORS ───────────────────────────────────────
+function loadSubcontractors() {
+  try { subcontractors = JSON.parse(localStorage.getItem(SK_SUBS) || '[]'); } catch { subcontractors = []; }
+  renderSubTable();
+}
+function saveSubcontractors() { localStorage.setItem(SK_SUBS, JSON.stringify(subcontractors)); }
+function addSubcontractor() {
+  const name = document.getElementById('subName').value.trim();
+  const work = document.getElementById('subWork').value.trim();
+  const tel  = document.getElementById('subTel').value.trim();
+  if (!name) { showAlert('warn','⚠️ 業者名を入力してください'); return; }
+  subcontractors.push({ id: Date.now(), name, work, tel });
+  saveSubcontractors(); renderSubTable();
+  ['subName','subWork','subTel'].forEach(id => document.getElementById(id).value = '');
+}
+function deleteSubcontractor(id) {
+  subcontractors = subcontractors.filter(s => String(s.id) !== String(id));
+  saveSubcontractors(); renderSubTable();
+}
+function renderSubTable() {
+  const wrap = document.getElementById('subTableWrap');
+  if (!subcontractors.length) { wrap.innerHTML = '<div class="sub-empty">登録済みの業者はありません</div>'; return; }
+  wrap.innerHTML = `<table class="sub-table"><thead><tr><th>業者名</th><th>担当工種</th><th>連絡先</th><th></th></tr></thead><tbody>
+    ${subcontractors.map(s => `<tr><td>${esc(s.name)}</td><td>${esc(s.work||'—')}</td><td>${esc(s.tel||'—')}</td><td><span class="del-btn" onclick="deleteSubcontractor('${s.id}')">✕</span></td></tr>`).join('')}
+  </tbody></table>`;
+}
+
+// ─── GENERATION HISTORY ───────────────────────────────────
+function loadHistory() { try { return JSON.parse(localStorage.getItem(SK_HIST) || '[]'); } catch { return []; } }
+function saveToHistory(projectName, workType, content, formData) {
+  const hist = loadHistory();
+  hist.unshift({ id: Date.now(), date: new Date().toLocaleString('ja-JP'), projectName, workType, content, formData });
+  if (hist.length > MAX_HIST) hist.splice(MAX_HIST);
+  localStorage.setItem(SK_HIST, JSON.stringify(hist));
+}
+function openHistoryModal() {
+  const hist = loadHistory();
+  const body = document.getElementById('histModalBody');
+  if (!hist.length) { body.innerHTML = '<div class="hist-empty">生成履歴がありません。<br>使用計画書を生成すると自動で保存されます。</div>'; }
+  else body.innerHTML = hist.map(h => `
+    <div class="hist-item">
+      <div class="hist-info">
+        <div class="hist-name">📄 ${esc(h.projectName || '（無題）')}</div>
+        <div class="hist-meta">${esc(h.date)} ・ ${(h.content||'').length.toLocaleString()}字</div>
+      </div>
+      <div class="hist-actions">
+        <button class="hist-restore" onclick="restoreHistory('${h.id}')">復元</button>
+        <button class="hist-del" onclick="deleteHistItem('${h.id}')">削除</button>
+      </div>
+    </div>`).join('');
+  document.getElementById('histModal').classList.add('open');
+}
+function closeHistoryModal() { document.getElementById('histModal').classList.remove('open'); }
+function deleteHistItem(id) {
+  let hist = loadHistory();
+  hist = hist.filter(h => String(h.id) !== String(id));
+  localStorage.setItem(SK_HIST, JSON.stringify(hist));
+  openHistoryModal();
+}
+function restoreHistory(id) {
+  const hist = loadHistory();
+  const h = hist.find(h => String(h.id) === String(id));
+  if (!h) return;
+  if (h.formData) {
+    FORM_IDS.forEach(fid => { const el = document.getElementById(fid); if (el && h.formData[fid]!==undefined) el.value = h.formData[fid]; });
+  }
+  if (h.content) {
+    lastGenData = h.formData || {};
+    document.getElementById('emptyState').style.display = 'none';
+    document.getElementById('docOutput').classList.add('visible');
+    document.getElementById('docFilename').textContent = `${h.projectName || '使用計画書'}_使用計画書`;
+    renderDocument(h.content, h.formData || {});
+    setStatus(`履歴を復元しました（${h.date}）`, false);
+  }
+  closeHistoryModal();
+  showAlert('ok', '✅ 履歴を復元しました');
+}
+
+// ─── CHECKLIST ────────────────────────────────────────────
+document.querySelectorAll('.check-item').forEach(i => i.addEventListener('click', () => i.classList.toggle('checked')));
+function getSelectedSections() {
+  return [...document.querySelectorAll('.check-item.checked')].map(i => i.dataset.value);
+}
+
+// ─── UI HELPERS ───────────────────────────────────────────
+let alertTimer;
+function showAlert(type, msg) {
+  clearTimeout(alertTimer);
+  const area = document.getElementById('alertArea');
+  const cls = type==='ok' ? 'alert-ok' : type==='err' ? 'alert-err' : 'alert-warn';
+  area.innerHTML = `<div class="alert ${cls}">${msg}</div>`;
+  alertTimer = setTimeout(() => area.innerHTML = '', 6000);
+}
+function startProgress() {
+  let p = 0; const bar = document.getElementById('progressBar');
+  progressTimer = setInterval(() => { if (p < 88) { p += Math.random()*7; bar.style.width = Math.min(p,88)+'%'; } }, 500);
+}
+function finishProgress() {
+  clearInterval(progressTimer);
+  const bar = document.getElementById('progressBar');
+  bar.style.width = '100%';
+  setTimeout(() => bar.style.width = '0%', 700);
+}
+function setStatus(txt, active=false) {
+  document.getElementById('statusText').textContent = txt;
+  document.getElementById('statusDot').className = 'status-dot' + (active ? ' active' : '');
+}
+
+// ─── DATE VALIDATION ──────────────────────────────────────
+function validateDates() {
+  const s = document.getElementById('startDate').value;
+  const e = document.getElementById('endDate').value;
+  const err = document.getElementById('dateErr');
+  const endEl = document.getElementById('endDate');
+  if (s && e && new Date(s) >= new Date(e)) {
+    endEl.classList.add('error'); err.classList.add('show'); return false;
+  }
+  endEl.classList.remove('error'); err.classList.remove('show'); return true;
+}
+
+// ─── EDIT MODE ────────────────────────────────────────────
+function toggleEditMode() {
+  editMode = !editMode;
+  const btn = document.getElementById('editBtn');
+  document.querySelectorAll('.doc-text').forEach(el => el.contentEditable = editMode ? 'true' : 'false');
+  if (editMode) {
+    btn.textContent = '✅ 完了'; btn.classList.add('active');
+    showAlert('ok','✏️ 編集モードON — テキストを直接編集できます');
+  } else {
+    btn.textContent = '✏️ 編集'; btn.classList.remove('active');
+    showAlert('ok','✅ 編集内容を確定しました');
+  }
+}
+
+// ─── SECTION REGENERATE ───────────────────────────────────
+async function regenSection(titleText, textElId, btnEl) {
+  const apiKey = getApiKey();
+  if (!apiKey) { showAlert('warn','⚠️ APIキーを設定してください'); return; }
+  if (!lastGenData) { showAlert('warn','⚠️ まず全体を一度生成してください'); return; }
+
+  btnEl.disabled = true; btnEl.classList.add('spinning'); btnEl.textContent = '⟳ 生成中...';
+  const textEl = document.getElementById(textElId);
+  const orig = textEl.textContent;
+  textEl.textContent = '';
+
+  const prompt = `建設工事の使用計画書（施工計画書）専門家として、以下のプロジェクト情報に基づき「${titleText}」セクションのみを詳しく書き直してください。
+
+工事名称：${lastGenData.projectName || '—'}
+発注機関：${lastGenData.client || '—'}
+工事場所：${lastGenData.location || '—'}
+工期：${lastGenData.startDate || '—'} 〜 ${lastGenData.endDate || '—'}
+工事規模：${lastGenData.scale || '—'}
+特記仕様：${(lastGenData.specialSpecs || '').slice(0, 500)}
+現場条件：${(lastGenData.siteConditions || '').slice(0, 300)}
+
+前回と異なる具体的な内容・構成で出力してください。見出しは不要です。本文のみを出力してください。`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:MODEL,max_tokens:1200,stream:true,messages:[{role:'user',content:prompt}]})
+    });
+    if (!res.ok) throw new Error('APIリクエストに失敗しました');
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '', txt = '';
+    while (true) {
+      const {value, done} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream:true});
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try { const p = JSON.parse(line.slice(6)); if (p.type==='content_block_delta'&&p.delta?.type==='text_delta') { txt+=p.delta.text; textEl.textContent=txt; } } catch {}
+      }
+    }
+  } catch(e) { textEl.textContent = orig; showAlert('err','❌ 再生成に失敗しました：'+e.message); }
+  finally { btnEl.disabled=false; btnEl.classList.remove('spinning'); btnEl.textContent='🔄 再生成'; }
+}
+
+// ─── PROMPT BUILDER ───────────────────────────────────────
+function buildPrompt(data) {
+  const secMap = {
+    overview:'1. 工事概要・施工方針', organization:'2. 施工体制・組織',
+    schedule:'3. 工程計画', quality:'4. 品質管理計画・試験頻度',
+    safety:'5. 安全管理・労働災害防止対策', environment:'6. 環境保全・近隣対策',
+    material:'7. 使用材料・機械設備', subcontract:'8. 下請業者・工種分担',
+    emergency:'9. 緊急時対応・連絡体制', traffic:'10. 交通規制計画',
+    temporary:'11. 仮設・搬入計画',
+  };
+  const sections = data.sections.map(s => secMap[s]).filter(Boolean).join('\n');
+
+  // Uploaded files context
+  let fileCtx = '';
+  if (currentFiles.length) {
+    fileCtx = '\n\n【添付資料（特記仕様書・設計図書より抽出）】\n';
+    currentFiles.forEach(f => { fileCtx += `--- ${f.name} ---\n${f.text.slice(0, 1500)}\n`; });
+  }
+
+  // Past plans context
+  let pastCtx = '';
+  if (pastPlans.length) {
+    pastCtx = '\n\n【参考：過去の計画書（書式・品質の参考として使用）】\n';
+    pastPlans.forEach(p => { pastCtx += `--- ${p.name} ---\n${p.text.slice(0, 1000)}\n`; });
+  }
+
+  // Subcontractors
+  let subCtx = '';
+  if (subcontractors.length && data.sections.includes('subcontract')) {
+    subCtx = '\n\n【登録済み下請業者一覧】\n';
+    subcontractors.forEach(s => { subCtx += `・${s.name}　担当：${s.work||'未設定'}　連絡先：${s.tel||'未設定'}\n`; });
+  }
+
+  return `あなたは建設工事の使用計画書（施工計画書）作成の専門家です。以下の情報に基づき、実務で使用できる詳細な計画書を作成してください。
+
+【プロジェクト情報】
+- 工事名称：${data.projectName || '未設定'}
+- 工事番号：${data.projectNo || '未設定'}
+- 発注機関：${data.client || '未設定'}
+- 工事場所：${data.location || '未設定'}
+- 工事種別：${data.workType || '未設定'}
+- 工期：${data.startDate || '未設定'} 〜 ${data.endDate || '未設定'}
+- 請負金額：${data.contractAmount || '未設定'}
+- 工事規模：${data.scale || '未設定'}
+- 現場代理人：${data.siteManager || '未設定'}
+- 主任技術者：${data.chiefEngineer || '未設定'}
+
+【特記仕様書の内容】
+${data.specialSpecs || '（特記仕様なし）'}
+
+【主要工種・数量】
+${data.quantities || '（数量未記入）'}
+
+【現場の特殊事情・リスク要因】
+${data.siteConditions || '（特記なし）'}
+${fileCtx}${pastCtx}${subCtx}
+
+【作成するセクション】
+${sections}
+
+【作成指示】
+- 各セクションについて、実際の計画書として通用する具体的な内容を記載すること
+- 建設業法・労働安全衛生法・道路交通法等の関連法規に準拠すること
+- 品質管理計画には試験種類・頻度・判定基準を具体的に記載すること
+- 安全管理では現場固有のリスクへの具体的対策を記載すること
+- 過去の計画書が参考として提供されている場合は、その章立て・表現・語尾をできるだけ踏襲すること
+- 添付された特記仕様書・設計図書の記載は根拠として優先し、数値・仕様はそのまま反映すること
+- 出力は必ず日本語で、簡潔に。箇条書きや表形式を活用し、実務担当者がそのまま提出できるレベルで記述すること
+
+各セクションを「### セクション名」で区切り、詳しく記述してください。`;
+}
+
+// ─── RENDER DOCUMENT ─────────────────────────────────────
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function renderDocument(text, data) {
+  const body = document.getElementById('documentBody');
+  // Reset edit mode
+  editMode = false;
+  const editBtn = document.getElementById('editBtn');
+  if (editBtn) { editBtn.textContent = '✏️ 編集'; editBtn.classList.remove('active'); }
+
+  const sd = data.startDate ? new Date(data.startDate).toLocaleDateString('ja-JP') : '未設定';
+  const ed = data.endDate ? new Date(data.endDate).toLocaleDateString('ja-JP') : '未設定';
+
+  let html = `<div class="doc-cover"><div class="doc-cover-grid">
+    <div class="doc-meta"><span class="doc-meta-k">工事名称</span><span class="doc-meta-v">${esc(data.projectName||'未設定')}</span></div>
+    <div class="doc-meta"><span class="doc-meta-k">発注機関</span><span class="doc-meta-v">${esc(data.client||'未設定')}</span></div>
+    <div class="doc-meta"><span class="doc-meta-k">工事場所</span><span class="doc-meta-v">${esc(data.location||'未設定')}</span></div>
+    <div class="doc-meta"><span class="doc-meta-k">工期</span><span class="doc-meta-v">${sd} 〜 ${ed}</span></div>
+    <div class="doc-meta"><span class="doc-meta-k">現場代理人</span><span class="doc-meta-v">${esc(data.siteManager||'未設定')}</span></div>
+    <div class="doc-meta"><span class="doc-meta-k">作成日</span><span class="doc-meta-v">${new Date().toLocaleDateString('ja-JP')}</span></div>
+  </div></div>`;
+
+  const sections = text.split(/###\s+/).filter(s => s.trim());
+  sections.forEach((sec, idx) => {
+    const lines = sec.split('\n');
+    const title = lines[0].trim(); if (!title) return;
+    const content = lines.slice(1).join('\n').trim();
+    const tid = `st_${idx}`; const bid = `sb_${idx}`;
+    html += `<div class="doc-section">
+      <div class="doc-sec-hdr">
+        <span class="doc-sec-num">${String(idx+1).padStart(2,'0')}</span>
+        <span class="doc-sec-title">${esc(title)}</span>
+        <button class="regen-btn" id="${bid}" onclick="regenSection('${esc(title)}','${tid}',this)">🔄 再生成</button>
+      </div>
+      <div class="doc-text" id="${tid}" contenteditable="false">${esc(content)}</div>
+    </div>`;
+  });
+  body.innerHTML = html;
+}
+
+// ─── WORD EXPORT ─────────────────────────────────────────
+async function exportWord() {
+  if (!document.getElementById('documentBody').innerHTML.trim()) { showAlert('warn','⚠️ まず使用計画書を生成してください'); return; }
+  if (typeof docx === 'undefined') { showAlert('err','❌ Word出力ライブラリが読み込まれていません。ページをリロードして再試行してください。'); return; }
+
+  const { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, BorderStyle, Table, TableRow, TableCell, WidthType } = docx;
+
+  const projectName = document.getElementById('projectName').value || '使用計画書';
+  const children = [];
+
+  // Title
+  children.push(new Paragraph({ text: '使用計画書', heading: HeadingLevel.TITLE, alignment: AlignmentType.CENTER }));
+  children.push(new Paragraph({ text: projectName, alignment: AlignmentType.CENTER, spacing: { after: 400 } }));
+
+  // Cover info
+  const coverItems = [
+    ['工事名称', document.getElementById('projectName').value || '未設定'],
+    ['発注機関', document.getElementById('client').value || '未設定'],
+    ['工事場所', document.getElementById('location').value || '未設定'],
+    ['工期', `${document.getElementById('startDate').value || '未設定'} 〜 ${document.getElementById('endDate').value || '未設定'}`],
+    ['現場代理人', document.getElementById('siteManager').value || '未設定'],
+    ['作成日', new Date().toLocaleDateString('ja-JP')],
+  ];
+  coverItems.forEach(([k,v]) => {
+    children.push(new Paragraph({ children: [ new TextRun({text:k+'　', bold:true, size:22}), new TextRun({text:v, size:22}) ], spacing:{after:120} }));
+  });
+  children.push(new Paragraph({ text: '', spacing: { after: 400 } }));
+
+  // Sections
+  document.querySelectorAll('.doc-section').forEach((sec, idx) => {
+    const titleEl = sec.querySelector('.doc-sec-title');
+    const textEl = sec.querySelector('.doc-text');
+    if (!titleEl || !textEl) return;
+    const titleStr = titleEl.textContent.trim();
+    const bodyStr  = textEl.textContent.trim();
+
+    children.push(new Paragraph({ text: titleStr, heading: HeadingLevel.HEADING_2, spacing: { before: 400, after: 160 } }));
+    bodyStr.split('\n').forEach(line => {
+      if (line.trim()) children.push(new Paragraph({ text: line, spacing: { after: 100 } }));
+    });
+  });
+
+  try {
+    const docObj = new Document({ creator:'使用計画書自動生成ツール v0.1', title: projectName, sections:[{properties:{page:{margin:{top:1440,right:1134,bottom:1440,left:1134}}}, children}] });
+    const blob = await Packer.toBlob(docObj);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href=url; a.download=`${projectName}_使用計画書.docx`;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    showAlert('ok','📄 Wordファイル（.docx）をダウンロードしました');
+  } catch(e) { showAlert('err','❌ Word出力に失敗しました：'+e.message); }
+}
+
+// ─── PDF EXPORT ───────────────────────────────────────────
+async function exportPDF() {
+  if (!document.getElementById('documentBody').innerHTML.trim()) { showAlert('warn','⚠️ まず使用計画書を生成してください'); return; }
+  if (typeof html2pdf === 'undefined') { showAlert('err','❌ PDF出力ライブラリが読み込まれていません'); return; }
+
+  const projectName = document.getElementById('projectName').value || '使用計画書';
+  const el = document.getElementById('documentBody');
+
+  // Clone and style for PDF
+  const clone = el.cloneNode(true);
+  clone.querySelectorAll('.regen-btn').forEach(b => b.remove());
+  clone.style.fontFamily = '"Noto Sans JP","Yu Gothic","MS Gothic",sans-serif';
+  clone.style.color = '#1a202c';
+  clone.style.padding = '0';
+  clone.querySelectorAll('.doc-text').forEach(d => { d.style.color='#374151'; d.style.border='none'; d.style.padding='0'; });
+  clone.querySelectorAll('.doc-sec-title').forEach(t => t.style.color='#d97706');
+  clone.querySelectorAll('.doc-sec-num').forEach(n => { n.style.background='#fef3c7'; n.style.color='#92400e'; n.style.padding='2px 6px'; });
+  clone.querySelectorAll('.doc-cover').forEach(c => { c.style.border='2px solid #f59e0b'; c.style.padding='16px'; c.style.marginBottom='20px'; });
+  clone.querySelectorAll('.doc-meta-k').forEach(k => k.style.color='#6b7280');
+  clone.querySelectorAll('.doc-meta-v').forEach(v => v.style.fontSize='13px');
+
+  const wrapper = document.createElement('div');
+  wrapper.style.cssText = 'font-family:"Noto Sans JP","Yu Gothic",sans-serif;font-size:12px;line-height:1.9;color:#1a202c;background:#fff;padding:0;';
+  const title = document.createElement('h1');
+  title.style.cssText = 'font-size:20px;border-bottom:3px solid #f59e0b;padding-bottom:8px;margin-bottom:20px;text-align:center;font-family:sans-serif;';
+  title.textContent = '使用計画書　' + projectName;
+  wrapper.appendChild(title); wrapper.appendChild(clone);
+
+  setStatus('PDF生成中...', true);
+  try {
+    await html2pdf().from(wrapper).set({
+      margin: [14, 14, 14, 14],
+      filename: `${projectName}_使用計画書.pdf`,
+      html2canvas: { scale: 2, useCORS: true, logging: false },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+      pagebreak: { mode: ['avoid-all', 'css', 'legacy'] }
+    }).save();
+    showAlert('ok','📑 PDFをダウンロードしました');
+  } catch(e) { showAlert('err','❌ PDF出力に失敗しました：'+e.message); }
+  setStatus('生成完了', false);
+}
+
+// ─── CLIPBOARD ────────────────────────────────────────────
+async function copyToClipboard() {
+  const body = document.getElementById('documentBody');
+  if (!body.textContent.trim()) { showAlert('warn','⚠️ まず使用計画書を生成してください'); return; }
+  try { await navigator.clipboard.writeText(body.innerText); showAlert('ok','✅ クリップボードにコピーしました'); }
+  catch { showAlert('warn','⚠️ コピーに失敗しました。テキストを手動で選択してください。'); }
+}
+
+// ─── MAIN GENERATE ────────────────────────────────────────
+async function generateDocument() {
+  const projectName = document.getElementById('projectName').value.trim();
+  if (!projectName) { showAlert('warn','⚠️ 工事名称を入力してください'); document.getElementById('projectName').focus(); return; }
+  if (!validateDates()) return;
+
+  const data = {
+    projectName,
+    projectNo: document.getElementById('projectNo').value,
+    client: document.getElementById('client').value,
+    location: document.getElementById('location').value,
+    workType: document.getElementById('workType').value,
+    startDate: document.getElementById('startDate').value,
+    endDate: document.getElementById('endDate').value,
+    contractAmount: document.getElementById('contractAmount').value,
+    scale: document.getElementById('scale').value,
+    siteManager: document.getElementById('siteManager').value,
+    chiefEngineer: document.getElementById('chiefEngineer').value,
+    specialSpecs: document.getElementById('specialSpecs').value,
+    quantities: document.getElementById('quantities').value,
+    siteConditions: document.getElementById('siteConditions').value,
+    sections: getSelectedSections(),
+  };
+
+  if (!data.sections.length) { showAlert('warn','⚠️ セクションを1つ以上選択してください'); return; }
+
+  const apiKey = getApiKey();
+  if (!apiKey) { showAlert('warn','⚠️ STEP 00 でAPIキーを入力・保存してください'); document.getElementById('apiKey').focus(); return; }
+  if (!apiKey.startsWith('sk-ant-')) { showAlert('warn','⚠️ 正しいAnthropicのAPIキーを入力してください（sk-ant- から始まります）'); return; }
+
+  lastGenData = data;
+  const btn = document.getElementById('genBtn');
+  btn.disabled = true; btn.classList.add('busy');
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('docOutput').classList.add('visible');
+  document.getElementById('documentBody').innerHTML = '';
+  document.getElementById('docFilename').textContent = `${projectName}_使用計画書`;
+  setStatus('AIが使用計画書を生成中...', true);
+  startProgress();
+
+  let fullText = '';
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type':'application/json','x-api-key':apiKey,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true' },
+      body: JSON.stringify({ model:MODEL, max_tokens:4500, stream:true, system:'使用計画書（施工計画書）作成の専門家として振る舞ってください。建設現場でそのまま使える、簡潔で実用的な計画書を日本語で作成すること。添付資料や過去の計画書が渡された場合は、その書式・見出し・語尾・粒度を優先して合わせること。曖昧な表現（「〜かと思います」「ご確認のほど」）は使わず、事実と数字で書くこと。', messages:[{role:'user',content:buildPrompt(data)}] })
+    });
+
+    if (!res.ok) {
+      let errMsg = 'APIリクエストに失敗しました';
+      try { const e = await res.json(); errMsg = e.error?.message || errMsg; } catch {}
+      if (res.status === 401) errMsg = 'APIキーが無効または期限切れです。STEP 00で正しいキーを設定してください。';
+      else if (res.status === 429) errMsg = 'APIの利用制限に達しました。しばらく経ってから再試行してください。';
+      else if (res.status === 500) errMsg = 'Anthropic APIでサーバーエラーが発生しました。しばらく経ってから再試行してください。';
+      throw new Error(errMsg);
+    }
+
+    const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
+    const streamBody = document.getElementById('documentBody');
+    streamBody.innerHTML = `<div class="doc-section"><div class="doc-text" id="streamEl" style="padding:12px;"></div></div>`;
+    const streamEl = document.getElementById('streamEl');
+
+    while (true) {
+      const {value, done} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream:true});
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        try { const p = JSON.parse(line.slice(6)); if (p.type==='content_block_delta'&&p.delta?.type==='text_delta') { fullText+=p.delta.text; streamEl.textContent=fullText; document.getElementById('charCount').textContent=`${fullText.length.toLocaleString()}字`; streamEl.scrollIntoView({block:'end',behavior:'smooth'}); } } catch {}
+      }
+    }
+
+    renderDocument(fullText, data);
+    saveToHistory(projectName, data.workType, fullText, data);
+    finishProgress();
+    setStatus(`生成完了 — ${fullText.length.toLocaleString()}字`, false);
+    showAlert('ok', `✅ 使用計画書を生成しました（${fullText.length.toLocaleString()}字）。Word・PDF出力が利用できます。`);
+
+  } catch(e) {
+    finishProgress();
+    setStatus('エラーが発生しました', false);
+    document.getElementById('documentBody').innerHTML = `<div class="alert alert-err" style="margin:20px">❌ ${esc(e.message)}<br><small style="opacity:.7;margin-top:4px;display:block;">APIキーを確認するか、しばらく経ってから再試行してください。</small></div>`;
+  } finally {
+    btn.disabled = false; btn.classList.remove('busy');
+  }
+}
+
+// ─── INIT ─────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', () => {
+  loadApiKey();
+  loadFormData();
+  loadPastPlans();
+  loadSubcontractors();
+  attachAutoSave();
+  document.getElementById('endDate').addEventListener('change', validateDates);
+  document.getElementById('startDate').addEventListener('change', validateDates);
+  // Close modal on backdrop click
+  document.getElementById('histModal').addEventListener('click', e => { if (e.target === document.getElementById('histModal')) closeHistoryModal(); });
+});
+</script>
+</body>
+</html>
